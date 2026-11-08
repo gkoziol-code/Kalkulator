@@ -1,0 +1,362 @@
+<title>Kalkulator ofert Cleanex</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: formularz po lewej (sekcje kroków), przyklejony panel wyniku po prawej; na telefonie jedna kolumna */
+:root {
+  --bg: #f3f6f6;
+  --surface: #ffffff;
+  --fg: #14211f;
+  --muted: #5b6b68;
+  --line: #d6dfdd;
+  --accent: #0b6e66;
+  --accent-soft: #e0f0ee;
+  --good: #1d7a3a;
+  --warn: #a8640a;
+  --bad: #b3261e;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1615; --surface: #172120; --fg: #e4ecea; --muted: #94a5a2; --line: #2a3a38;
+    --accent: #4fc2b6; --accent-soft: #1c3533; --good: #5cc77d; --warn: #e2a64a; --bad: #f08079;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1615; --surface: #172120; --fg: #e4ecea; --muted: #94a5a2; --line: #2a3a38;
+  --accent: #4fc2b6; --accent-soft: #1c3533; --good: #5cc77d; --warn: #e2a64a; --bad: #f08079;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 48px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+header h1 { font-size: 26px; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+header p { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+section.step { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+section.step h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; margin: 0; color: var(--accent); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); font-weight: 500; }
+input, select { font: inherit; font-size: 15px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; min-width: 0; }
+input[type="number"] { font-family: var(--font-data); font-size: 14px; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hint { font-size: 12px; color: var(--muted); margin: 0; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+.table-wrap { overflow-x: auto; }
+table.extras { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 620px; }
+table.extras th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+table.extras td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.extras td.num { font-family: var(--font-data); text-align: right; white-space: nowrap; }
+table.extras input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+.btn { font: inherit; font-weight: 600; font-size: 14px; border-radius: 6px; padding: 9px 14px; cursor: pointer; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); }
+.btn.ghost { background: transparent; color: var(--accent); }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+aside.result { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (max-width: 900px) { aside.result { position: static; } }
+.price-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; }
+.price { font-family: var(--font-data); font-size: 34px; font-weight: 600; margin: 2px 0 0; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.price small { font-size: 15px; color: var(--muted); font-weight: 400; }
+.sub { font-family: var(--font-data); color: var(--muted); font-size: 13px; margin: 2px 0 0; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); width: fit-content; }
+.status.good { color: var(--good); } .status.warn { color: var(--warn); } .status.bad { color: var(--bad); }
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+dl.kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font-size: 14px; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; font-family: var(--font-data); text-align: right; font-variant-numeric: tabular-nums; }
+dl.kv .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 2px 0; }
+dl.kv .strong { color: var(--fg); font-weight: 600; }
+.goal { background: var(--accent-soft); border-radius: 8px; padding: 12px; font-size: 14px; }
+.goal strong { font-family: var(--font-data); font-size: 18px; }
+.warnings { margin: 0; padding-left: 18px; font-size: 13px; color: var(--warn); display: flex; flex-direction: column; gap: 4px; }
+.warnings:empty { display: none; }
+textarea#offerText { font: 13px/1.5 var(--font-data); width: 100%; min-height: 200px; resize: vertical; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+.toast { font-size: 13px; color: var(--good); min-height: 1em; margin: 0; }
+@media (prefers-reduced-motion: no-preference) { .price { transition: color .2s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Kalkulator ofert Cleanex</h1>
+    <p>Wycena stałej obsługi sprzątania: czas pracy, koszt, cena miesięczna netto/brutto i realna marża. Domyślne stawki to założenia przykładowe — podmień je na swoje dane z ostatnich kontraktów.</p>
+  </header>
+
+  <div class="grid">
+    <form class="form" id="form" autocomplete="off">
+      <section class="step">
+        <h2>Obiekt</h2>
+        <div class="fields">
+          <label>Klient / obiekt<input id="client" type="text" value="Przykład: Biuro Mokotów"></label>
+          <label>Rodzaj obiektu
+            <select id="type">
+              <option value="biuro">Biuro</option>
+              <option value="klinika">Klinika / gabinet</option>
+              <option value="butik">Butik / showroom</option>
+              <option value="rezydencja">Rezydencja / apartament</option>
+              <option value="inne">Inny</option>
+            </select>
+          </label>
+          <label>Powierzchnia do sprzątania (m²)<input id="area" type="number" min="0" step="10" value="600"></label>
+          <label>Wydajność (m²/h)<input id="prod" type="number" min="1" step="5" value="180"></label>
+        </div>
+        <p class="hint">Wydajność podpowiada się z rodzaju obiektu. Najlepiej ustaw ją z realnych czasów na podobnych obiektach.</p>
+      </section>
+
+      <section class="step">
+        <h2>Częstotliwość i standard</h2>
+        <div class="fields">
+          <label>Wizyty w tygodniu<input id="visits" type="number" min="0" max="14" step="1" value="5"></label>
+          <label>Dodatkowy czas na wizytę (h)<input id="fixedH" type="number" min="0" step="0.25" value="0.25"></label>
+        </div>
+        <p class="hint">Dodatkowy czas: wejście, kuchnia, odpady, raport ze zdjęciami.</p>
+        <div>
+          <p class="hint" style="margin-bottom:6px">Standard usługi (mnożnik czasu)</p>
+          <div class="seg" id="std" role="group" aria-label="Standard usługi">
+            <button type="button" data-v="1" aria-pressed="false">Standard ×1,0</button>
+            <button type="button" data-v="1.2" aria-pressed="true">Premium ×1,2</button>
+            <button type="button" data-v="1.35" aria-pressed="false">Premium + NDA ×1,35</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="step">
+        <h2>Koszty</h2>
+        <div class="fields">
+          <label>Koszt roboczogodziny (zł/h)<input id="rate" type="number" min="0" step="1" value="46"></label>
+          <label>Środki i materiały (% pracy)<input id="mat" type="number" min="0" step="1" value="8"></label>
+          <label>Dojazd / logistyka (zł/wizytę)<input id="travel" type="number" min="0" step="5" value="15"></label>
+          <label>Koszty ogólne, nadzór, QC (%)<input id="oh" type="number" min="0" step="1" value="12"></label>
+        </div>
+        <p class="hint">Koszt roboczogodziny = pełny koszt pracodawcy podzielony przez godziny faktycznie przepracowane (po urlopach i L4), nie przez 168.</p>
+      </section>
+
+      <section class="step">
+        <h2>Usługi dodatkowe (miesięcznie)</h2>
+        <div class="table-wrap">
+          <table class="extras">
+            <thead><tr><th></th><th>Usługa</th><th>Ilość / mies.</th><th>Jedn.</th><th>Cena netto / j.</th><th>Koszt / j.</th><th style="text-align:right">Zysk</th></tr></thead>
+            <tbody id="extrasBody"></tbody>
+          </table>
+        </div>
+        <div class="row-actions"><button type="button" class="btn ghost" id="addExtra">Dodaj usługę</button></div>
+      </section>
+
+      <section class="step">
+        <h2>Cena</h2>
+        <div class="fields">
+          <label>Docelowa marża (% ceny)<input id="margin" type="number" min="0" max="90" step="1" value="25"></label>
+          <label>Zaokrąglenie w górę do (zł)<input id="round" type="number" min="1" step="10" value="50"></label>
+          <label>VAT (%)<input id="vat" type="number" min="0" step="1" value="23"></label>
+          <label>Cel zysku firmy (zł/mies.)<input id="goal" type="number" min="0" step="1000" value="100000"></label>
+        </div>
+      </section>
+    </form>
+
+    <aside class="result" aria-live="polite">
+      <div>
+        <p class="price-label">Cena miesięczna netto</p>
+        <p class="price" id="rPrice">–</p>
+        <p class="sub" id="rGross">–</p>
+      </div>
+      <span class="status" id="rStatus">–</span>
+      <dl class="kv">
+        <dt>Godziny / wizytę</dt><dd id="rHv">–</dd>
+        <dt>Godziny / miesiąc</dt><dd id="rHm">–</dd>
+        <dt>Etaty (168 h)</dt><dd id="rFte">–</dd>
+        <div class="sep"></div>
+        <dt>Praca</dt><dd id="rLab">–</dd>
+        <dt>Środki</dt><dd id="rMat">–</dd>
+        <dt>Dojazdy</dt><dd id="rTr">–</dd>
+        <dt>Koszty ogólne</dt><dd id="rOh">–</dd>
+        <dt>Usługi dodatkowe (koszt)</dt><dd id="rExC">–</dd>
+        <dt class="strong">Koszt razem</dt><dd class="strong" id="rCost">–</dd>
+        <div class="sep"></div>
+        <dt class="strong">Zysk / miesiąc</dt><dd class="strong" id="rProfit">–</dd>
+        <dt>Zysk / rok</dt><dd id="rProfitY">–</dd>
+        <dt>Cena za m² (podstawa)</dt><dd id="rM2">–</dd>
+        <dt>Przychód / roboczogodzinę</dt><dd id="rPerH">–</dd>
+        <dt>Cena minimalna (0% marży)</dt><dd id="rMin">–</dd>
+      </dl>
+      <div class="goal" id="rGoal">–</div>
+      <ul class="warnings" id="rWarn"></ul>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <label for="offerText">Tekst do oferty</label>
+        <textarea id="offerText" readonly></textarea>
+        <div class="row-actions"><button type="button" class="btn" id="copyBtn">Kopiuj tekst oferty</button></div>
+        <p class="toast" id="toast"></p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  // Domyślna wydajność m²/h dla rodzaju obiektu — ZAŁOŻENIA, do kalibracji na danych firmy.
+  const PROD = { biuro: 180, klinika: 110, butik: 130, rezydencja: 70, inne: 140 };
+  const WEEKS_PER_MONTH = 52 / 12; // 4,33
+
+  let extras = [
+    { on: true,  name: "Mycie okien (2× w roku, rozłożone)", qty: 40, unit: "m²", price: 9,  cost: 5 },
+    { on: false, name: "Maszynowe mycie podłóg",              qty: 200, unit: "m²", price: 4,  cost: 2 },
+    { on: false, name: "Pranie wykładzin",                    qty: 0,   unit: "m²", price: 8,  cost: 4 },
+    { on: true,  name: "Uzupełnianie higieny (ręczniki, papier, mydło)", qty: 1, unit: "ryczałt", price: 450, cost: 340 }
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const num = (id) => { const v = parseFloat($(id).value); return isFinite(v) ? v : 0; };
+  const zl = (v) => new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 }).format(Math.round(v)) + " zł";
+  const zl2 = (v) => new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v) + " zł";
+  const n1 = (v) => new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 }).format(v);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  function stdValue() {
+    const b = document.querySelector('#std button[aria-pressed="true"]');
+    return b ? parseFloat(b.dataset.v) : 1;
+  }
+  function stdLabel() {
+    const b = document.querySelector('#std button[aria-pressed="true"]');
+    return b ? b.textContent.replace(/ ×.*/, "") : "Standard";
+  }
+
+  function renderExtras() {
+    $("extrasBody").innerHTML = extras.map((e, i) => `
+      <tr>
+        <td><input type="checkbox" id="ex-on-${i}" data-i="${i}" data-k="on" ${e.on ? "checked" : ""} aria-label="Uwzględnij"></td>
+        <td><input type="text" id="ex-name-${i}" data-i="${i}" data-k="name" value="${esc(e.name)}"></td>
+        <td><input type="number" id="ex-qty-${i}" data-i="${i}" data-k="qty" min="0" value="${e.qty}"></td>
+        <td><input type="text" id="ex-unit-${i}" data-i="${i}" data-k="unit" value="${esc(e.unit)}" style="width:80px"></td>
+        <td><input type="number" id="ex-price-${i}" data-i="${i}" data-k="price" min="0" step="0.5" value="${e.price}"></td>
+        <td><input type="number" id="ex-cost-${i}" data-i="${i}" data-k="cost" min="0" step="0.5" value="${e.cost}"></td>
+        <td class="num" id="ex-profit-${i}"></td>
+      </tr>`).join("");
+  }
+
+  $("extrasBody").addEventListener("input", (ev) => {
+    const t = ev.target; const i = +t.dataset.i; const k = t.dataset.k;
+    if (!extras[i]) return;
+    extras[i][k] = t.type === "checkbox" ? t.checked : (t.type === "number" ? parseFloat(t.value) || 0 : t.value);
+    calc();
+  });
+  $("addExtra").addEventListener("click", () => {
+    extras.push({ on: true, name: "Nowa usługa", qty: 1, unit: "szt.", price: 0, cost: 0 });
+    renderExtras(); calc();
+  });
+
+  $("type").addEventListener("change", () => { $("prod").value = PROD[$("type").value] || 140; calc(); });
+  document.querySelectorAll("#std button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("#std button").forEach((x) => x.setAttribute("aria-pressed", "false"));
+    b.setAttribute("aria-pressed", "true"); calc();
+  }));
+  $("form").addEventListener("input", (ev) => { if (!ev.target.closest("#extrasBody")) calc(); });
+  $("form").addEventListener("submit", (ev) => ev.preventDefault());
+
+  function calc() {
+    const area = num("area"), prod = Math.max(1, num("prod")), visitsW = num("visits"), fixedH = num("fixedH");
+    const mult = stdValue();
+    const rate = num("rate"), matP = num("mat") / 100, travel = num("travel"), ohP = num("oh") / 100;
+    const marginP = Math.min(0.9, num("margin") / 100), roundTo = Math.max(1, num("round")), vatP = num("vat") / 100, goal = num("goal");
+
+    const hv = area / prod * mult + fixedH;
+    const vm = visitsW * WEEKS_PER_MONTH;
+    const hm = hv * vm;
+    const labor = hm * rate;
+    const mat = labor * matP;
+    const tr = vm * travel;
+    const direct = labor + mat + tr;
+    const oh = direct * ohP;
+    const baseCost = direct + oh;
+
+    // Cena podstawowa: koszt / (1 − marża), zaokrąglona w górę
+    const basePrice = baseCost > 0 ? Math.ceil(baseCost / (1 - marginP) / roundTo) * roundTo : 0;
+
+    let exRev = 0, exCost = 0;
+    extras.forEach((e, i) => {
+      const r = e.qty * e.price, c = e.qty * e.cost;
+      const cell = document.getElementById("ex-profit-" + i);
+      if (cell) { cell.textContent = e.on ? zl(r - c) : "–"; }
+      if (e.on) { exRev += r; exCost += c; }
+    });
+
+    const price = basePrice + exRev;
+    const cost = baseCost + exCost;
+    const profit = price - cost;
+    const realMargin = price > 0 ? profit / price : 0;
+    const gross = price * (1 + vatP);
+    const perH = hm > 0 ? basePrice / hm : 0;
+
+    $("rPrice").innerHTML = zl(price) + " <small>netto</small>";
+    $("rGross").textContent = zl(gross) + " brutto · VAT " + n1(vatP * 100) + "%";
+    $("rHv").textContent = n1(hv) + " h";
+    $("rHm").textContent = n1(hm) + " h";
+    $("rFte").textContent = n1(hm / 168);
+    $("rLab").textContent = zl(labor);
+    $("rMat").textContent = zl(mat);
+    $("rTr").textContent = zl(tr);
+    $("rOh").textContent = zl(oh);
+    $("rExC").textContent = zl(exCost);
+    $("rCost").textContent = zl(cost);
+    $("rProfit").textContent = zl(profit);
+    $("rProfitY").textContent = zl(profit * 12);
+    $("rM2").textContent = area > 0 ? zl2(basePrice / area) : "–";
+    $("rPerH").textContent = hm > 0 ? zl2(perH) : "–";
+    $("rMin").textContent = zl(baseCost + exCost);
+
+    const st = $("rStatus");
+    st.className = "status " + (realMargin >= 0.25 ? "good" : realMargin >= 0.15 ? "warn" : "bad");
+    st.textContent = "Marża realna " + n1(realMargin * 100) + "% " +
+      (realMargin >= 0.25 ? "· dobra" : realMargin >= 0.15 ? "· na granicy" : "· za niska");
+
+    if (profit > 0 && goal > 0) {
+      const need = Math.ceil(goal / profit);
+      $("rGoal").innerHTML = `Do celu <strong>${zl(goal)}</strong> zysku miesięcznie potrzebujesz <strong>${need}</strong> takich kontraktów (≈ ${n1(need * hm / 168)} etatów, ${zl(need * price)} przychodu).`;
+    } else {
+      $("rGoal").textContent = "Ten kontrakt nie przynosi zysku. Podnieś cenę albo zmniejsz czas pracy.";
+    }
+
+    const w = [];
+    if (realMargin < 0.15) w.push("Marża poniżej 15%. Przy jednej nieobecności pracownika kontrakt robi się stratny.");
+    if (perH > 0 && perH < rate * 1.3) w.push("Przychód na roboczogodzinę jest mniej niż 30% powyżej kosztu godziny.");
+    if (prod > 300) w.push("Wydajność powyżej 300 m²/h jest realna tylko przy pustych, otwartych przestrzeniach.");
+    if (hv > 8) w.push("Ponad 8 h na wizytę: zaplanuj 2 osoby albo zmianę rozdzieloną.");
+    $("rWarn").innerHTML = w.map((x) => `<li>${esc(x)}</li>`).join("");
+
+    const lines = [
+      `OFERTA — ${$("client").value}`,
+      ``,
+      `Zakres: stałe utrzymanie czystości, ${n1(area)} m², ${n1(visitsW)} wizyt w tygodniu, standard ${stdLabel()}.`,
+      `Szacowany czas pracy: ${n1(hv)} h na wizytę, ok. ${n1(hm)} h miesięcznie.`,
+      `W cenie: środki czystości, sprzęt, nadzór i kontrola jakości, raport z wizyt.`,
+      ``,
+      `Usługa podstawowa: ${zl(basePrice)} netto / miesiąc`
+    ];
+    extras.filter((e) => e.on && e.qty * e.price > 0).forEach((e) => {
+      lines.push(`${e.name}: ${n1(e.qty)} ${e.unit} × ${zl2(e.price)} = ${zl(e.qty * e.price)} netto / miesiąc`);
+    });
+    lines.push(``, `RAZEM: ${zl(price)} netto / miesiąc (${zl(gross)} brutto)`);
+    $("offerText").value = lines.join("\n");
+  }
+
+  $("copyBtn").addEventListener("click", () => {
+    const ta = $("offerText");
+    const done = (msg) => { $("toast").textContent = msg; setTimeout(() => { $("toast").textContent = ""; }, 2500); };
+    try {
+      navigator.clipboard.writeText(ta.value).then(() => done("Skopiowano."), () => { ta.select(); done("Tekst zaznaczony — skopiuj Ctrl+C."); });
+    } catch (e) { ta.select(); done("Tekst zaznaczony — skopiuj Ctrl+C."); }
+  });
+
+  renderExtras();
+  calc();
+})();
+</script>
