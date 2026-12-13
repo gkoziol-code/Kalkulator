@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lejek sprzedaży Cleanex</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Układ: nagłówek + zakładki (Dziś / Lejek / Lista / Wyniki), karta szansy w oknie dialogowym */
+:root {
+  --bg: #f3f6f6; --surface: #ffffff; --fg: #14211f; --muted: #5b6b68; --line: #d6dfdd;
+  --accent: #0b6e66; --accent-soft: #e0f0ee; --good: #1d7a3a; --warn: #a8640a; --bad: #b3261e;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1615; --surface: #172120; --fg: #e4ecea; --muted: #94a5a2; --line: #2a3a38;
+    --accent: #4fc2b6; --accent-soft: #1c3533; --good: #5cc77d; --warn: #e2a64a; --bad: #f08079;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; }
+header h1 { font-size: 24px; margin: 0; letter-spacing: -0.01em; }
+header p { margin: 2px 0 0; color: var(--muted); max-width: 70ch; font-size: 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+button, .btn { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+button.danger { color: var(--bad); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+nav.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+nav.tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 14px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+nav.tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.badge { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; font-size: 12px; font-family: var(--font-data); background: var(--bad); color: var(--surface); text-align: center; margin-left: 4px; }
+.badge.zero { background: var(--line); color: var(--muted); }
+.panel { display: none; flex-direction: column; gap: 16px; }
+.panel.on { display: flex; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 10px; color: var(--accent); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.kpi .l { font-size: 12px; color: var(--muted); }
+.kpi .v { font-family: var(--font-data); font-size: 22px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.kpi .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.muted { color: var(--muted); }
+.num { font-family: var(--font-data); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
+/* Dziś */
+.todo { display: flex; flex-direction: column; }
+.todo .row { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.todo .row:last-child { border-bottom: none; }
+.todo .when { font-family: var(--font-data); font-size: 13px; }
+.todo .when.late { color: var(--bad); font-weight: 600; }
+.todo .when.today { color: var(--warn); font-weight: 600; }
+.todo .what b { cursor: pointer; }
+.todo .what b:hover { text-decoration: underline; }
+.todo .what .sub { font-size: 13px; color: var(--muted); }
+.todo .btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: end; }
+.todo .btns button { padding: 4px 10px; font-size: 13px; }
+@media (max-width: 640px) { .todo .row { grid-template-columns: minmax(0, 1fr); gap: 4px; } .todo .btns { justify-content: start; } }
+/* Lejek */
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.col { background: var(--accent-soft); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 160px; }
+.col.drop { outline: 2px dashed var(--accent); }
+.col header { display: block; padding: 2px 4px; }
+.col header b { font-size: 13px; }
+.col header .num { display: block; font-size: 12px; color: var(--muted); }
+.deal { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: grab; font-size: 14px; }
+.deal:hover { border-color: var(--accent); }
+.deal .t { font-weight: 600; }
+.deal .m { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; margin-top: 2px; }
+.deal .n { font-size: 12px; margin-top: 4px; }
+.deal .n.late { color: var(--bad); font-weight: 600; }
+.deal .n.none { color: var(--bad); }
+/* Lista */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.filters input, .filters select { width: auto; min-width: 160px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 6px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; }
+td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.r, th.r { text-align: right; }
+tr.click { cursor: pointer; }
+tr.click:hover td { background: var(--accent-soft); }
+.pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.pill.won { background: var(--good); color: var(--surface); }
+.pill.lost { background: var(--line); color: var(--muted); }
+/* Wyniki */
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+.bar { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.math { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; font-size: 14px; }
+.math .num { text-align: right; }
+.math .hl { font-weight: 700; color: var(--accent); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); font-weight: 500; }
+input, select, textarea { font: inherit; font-size: 15px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; width: 100%; min-width: 0; }
+input[type="number"] { font-family: var(--font-data); font-size: 14px; }
+textarea { min-height: 60px; resize: vertical; }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.funnel-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) 90px; gap: 10px; align-items: center; font-size: 13px; padding: 3px 0; }
+.funnel-row .b { height: 18px; background: var(--accent); border-radius: 4px; min-width: 2px; }
+/* Dialog */
+dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--fg); width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
+dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+dialog form { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+dialog h3 { margin: 0; font-size: 18px; }
+.dlg-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.log { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow: auto; font-size: 13px; }
+.log div { border-left: 2px solid var(--line); padding-left: 8px; }
+.log .d { font-family: var(--font-data); color: var(--muted); font-size: 12px; }
+.addlog { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 8px; }
+@media (max-width: 560px) { .addlog { grid-template-columns: minmax(0, 1fr); } }
+.sec-t { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 600; margin: 0; }
+.warnbox { border: 1px solid var(--warn); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Lejek sprzedaży Cleanex</h1>
+      <p>Jedna zasada: każda otwarta szansa ma <b>następny krok z datą</b>. Jeśli nie ma, to nie jest szansa, tylko notatka.</p>
+    </div>
+    <div class="actions">
+      <button class="primary" id="btnNew">+ Nowa szansa</button>
+      <button id="btnExport">Eksport kopii</button>
+      <button id="btnImport">Import kopii</button>
+      <button id="btnCsv">CSV</button>
+      <input type="file" id="fileImport" accept="application/json" hidden>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="today" aria-selected="true">Dziś <span class="badge" id="badgeToday">0</span></button>
+    <button role="tab" data-tab="board" aria-selected="false">Lejek</button>
+    <button role="tab" data-tab="list" aria-selected="false">Lista</button>
+    <button role="tab" data-tab="stats" aria-selected="false">Wyniki i cel</button>
+  </nav>
+
+  <!-- DZIŚ -->
+  <section class="panel on" id="p-today">
+    <div class="kpis" id="kpisTop"></div>
+    <div class="card">
+      <h2>Do zrobienia dziś i zaległe</h2>
+      <div class="todo" id="todoList"></div>
+    </div>
+    <div class="card">
+      <h2>Bez następnego kroku</h2>
+      <div class="todo" id="noStepList"></div>
+    </div>
+    <div class="card">
+      <h2>Najbliższe 7 dni</h2>
+      <div class="todo" id="weekList"></div>
+    </div>
+  </section>
+
+  <!-- LEJEK -->
+  <section class="panel" id="p-board">
+    <p class="hint" style="margin:0">Przeciągnij kartę do innego etapu albo kliknij, żeby ją otworzyć. Kwoty: wartość miesięczna netto (w nawiasie ważona prawdopodobieństwem).</p>
+    <div class="board" id="board"></div>
+  </section>
+
+  <!-- LISTA -->
+  <section class="panel" id="p-list">
+    <div class="card">
+      <div class="filters">
+        <input id="fSearch" type="search" placeholder="Szukaj: firma, osoba, notatka">
+        <select id="fStage"><option value="">Wszystkie etapy</option></select>
+        <select id="fOwner"><option value="">Wszyscy opiekunowie</option></select>
+        <select id="fSeg"><option value="">Wszystkie segmenty</option></select>
+      </div>
+      <div class="table-wrap"><table id="tbl"></table></div>
+    </div>
+  </section>
+
+  <!-- WYNIKI -->
+  <section class="panel" id="p-stats">
+    <div class="kpis" id="kpisStats"></div>
+    <div class="two">
+      <div class="card">
+        <h2>Droga do celu zysku</h2>
+        <div class="fields">
+          <label>Cel zysku miesięcznie (zł)<input id="gGoal" type="number" min="0" step="1000"></label>
+          <label>Zysk z obecnych klientów spoza lejka (zł/mies.)<input id="gBase" type="number" min="0" step="1000"></label>
+          <label>Średnia wartość kontraktu (zł/mies.)<input id="gAvg" type="number" min="0" step="500"></label>
+          <label>Średnia marża (%)<input id="gMargin" type="number" min="0" max="100" step="1"></label>
+          <label>Skuteczność oferta → wygrana (%)<input id="gWin" type="number" min="1" max="100" step="1"></label>
+          <label>Oględziny → oferta (%)<input id="gMeet" type="number" min="1" max="100" step="1"></label>
+          <label>Lead → oględziny (%)<input id="gLead" type="number" min="1" max="100" step="1"></label>
+          <label>Miesięcy na dojście do celu<input id="gMonths" type="number" min="1" max="36" step="1"></label>
+        </div>
+        <p class="hint" id="gHint"></p>
+        <div class="bar"><i id="gBar"></i></div>
+        <div class="math" id="gMath"></div>
+      </div>
+      <div class="card">
+        <h2>Lejek: ile szans na każdym etapie</h2>
+        <div id="funnel"></div>
+        <h2 style="margin-top:18px">Dlaczego przegrywamy</h2>
+        <div id="lostReasons"></div>
+        <h2 style="margin-top:18px">Źródła wygranych</h2>
+        <div id="sources"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Aktywność sprzedażowa: ostatnie 4 tygodnie</h2>
+      <div class="table-wrap"><table id="actTbl"></table></div>
+    </div>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm" autocomplete="off">
+    <h3 id="dlgTitle">Szansa</h3>
+    <div class="fields">
+      <label>Firma / obiekt *<input id="dCompany" required></label>
+      <label>Segment<select id="dSeg"></select></label>
+      <label>Osoba kontaktowa<input id="dPerson"></label>
+      <label>Telefon<input id="dPhone" type="tel"></label>
+      <label>E-mail<input id="dEmail" type="email"></label>
+      <label>Źródło<select id="dSource"></select></label>
+      <label>Opiekun w Cleanex<input id="dOwner" list="ownersList"></label>
+      <label>Etap<select id="dStage"></select></label>
+    </div>
+    <div class="fields">
+      <label>Wartość netto (zł/mies.)<input id="dValue" type="number" min="0" step="100"></label>
+      <label>Marża (%)<input id="dMargin" type="number" min="0" max="100" step="1"></label>
+      <label>Powierzchnia (m²)<input id="dArea" type="number" min="0" step="10"></label>
+      <label>Szansa (%)<input id="dProb" type="number" min="0" max="100" step="5"></label>
+    </div>
+    <p class="hint" style="margin-top:-6px">Wartość i marżę weź z kalkulatora ofert. Szansa podpowiada się z etapu, możesz ją nadpisać.</p>
+    <p class="sec-t">Następny krok</p>
+    <div class="fields">
+      <label style="grid-column: span 2">Co dokładnie zrobić<input id="dNext" placeholder="np. zadzwonić po decyzję zarządu"></label>
+      <label>Kiedy<input id="dNextDate" type="date"></label>
+    </div>
+    <label id="lostWrap" hidden>Powód przegranej<select id="dLost"></select></label>
+    <label>Notatki (potrzeby, decydent, obecna firma, termin wypowiedzenia)<textarea id="dNotes"></textarea></label>
+    <p class="sec-t">Historia kontaktów</p>
+    <div class="addlog">
+      <select id="dLogType"></select>
+      <input id="dLogText" placeholder="Co ustalono">
+      <button type="button" id="dLogAdd">Dodaj</button>
+    </div>
+    <div class="log" id="dLog"></div>
+    <div class="dlg-foot">
+      <button type="button" class="danger" id="dDelete">Usuń</button>
+      <div class="actions">
+        <button type="button" id="dCancel">Anuluj</button>
+        <button type="submit" class="primary" id="dSave">Zapisz</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<datalist id="ownersList"></datalist>
+
+<script>
+(() => {
+const KEY = "cleanex-sales-v1";
+const STAGES = [
+  { id: "lead", name: "Lead", prob: 5 },
+  { id: "contact", name: "Pierwszy kontakt", prob: 10 },
+  { id: "visit", name: "Oględziny / spotkanie", prob: 25 },
+  { id: "offer", name: "Oferta wysłana", prob: 40 },
+  { id: "nego", name: "Negocjacje", prob: 65 },
+  { id: "won", name: "Wygrana", prob: 100 },
+  { id: "lost", name: "Przegrana", prob: 0 },
+];
+const OPEN = ["lead", "contact", "visit", "offer", "nego"];
+const SEGMENTS = ["Biuro", "Butik / showroom", "Klinika / gabinet", "Rezydencja / apartament", "Obiekt premium", "Wspólnota / zarządca", "Inne"];
+const SOURCES = ["Polecenie", "Obecny klient (dosprzedaż)", "Strona www", "Google Ads", "LinkedIn", "Telefon / cold call", "Cold mail", "Przetarg", "Zarządca nieruchomości", "Inne"];
+const LOST = ["Cena za wysoka", "Zostali przy obecnej firmie", "Brak decyzji / zniknęli", "Zakres nie dla nas", "Termin / dostępność ekipy", "Wybrali tańszego", "Inne"];
+const LOGTYPES = ["Telefon", "E-mail", "Spotkanie", "Oględziny", "Oferta", "Inne"];
+const stageById = Object.fromEntries(STAGES.map(s => [s.id, s]));
+
+const zl = n => (Math.round(n || 0)).toLocaleString("pl-PL") + " zł";
+const pct = n => (Math.round((n || 0) * 10) / 10).toLocaleString("pl-PL") + "%";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const fmtDate = iso => iso ? new Date(iso + "T12:00:00").toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const $ = id => document.getElementById(id);
+
+let db = load();
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+  return { deals: [], goal: { goal: 100000, base: 0, avg: 0, margin: 0, win: 0, meet: 70, lead: 35, months: 12 } };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} render(); }
+
+const prob = d => d.prob != null && d.prob !== "" ? +d.prob : stageById[d.stage].prob;
+const profit = d => (+d.value || 0) * (+d.margin || 0) / 100;
+const isOpen = d => OPEN.includes(d.stage);
+
+/* ---------- zakładki ---------- */
+document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === "p-" + b.dataset.tab));
+}));
+
+/* ---------- render ---------- */
+function render() {
+  renderToday(); renderBoard(); renderList(); renderStats();
+  $("ownersList").innerHTML = [...new Set(db.deals.map(d => d.owner).filter(Boolean))].map(o => `<option value="${esc(o)}">`).join("");
+}
+
+function kpiHtml(items) {
+  return items.map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`).join("");
+}
+
+function dealLine(d, showWhen = true) {
+  const t = todayISO();
+  const cls = !d.nextDate ? "" : d.nextDate < t ? "late" : d.nextDate === t ? "today" : "";
+  const label = !d.nextDate ? "brak daty" : d.nextDate < t ? `${fmtDate(d.nextDate)}` : d.nextDate === t ? "dziś" : fmtDate(d.nextDate);
+  const contact = [d.person, d.phone].filter(Boolean).join(" · ");
+  return `<div class="row">
+    <div class="when ${cls}">${showWhen ? label : ""}</div>
+    <div class="what"><b data-open="${d.id}">${esc(d.company)}</b> <span class="pill">${esc(stageById[d.stage].name)}</span> <span class="num muted" style="font-size:13px">${zl(d.value)}/mies.</span>
+      <div class="sub">${d.next ? esc(d.next) : "<i>brak następnego kroku</i>"}${contact ? " · " + esc(contact) : ""}</div></div>
+    <div class="btns">
+      <button data-done="${d.id}" title="Zapisz kontakt i ustaw kolejny krok">Zrobione</button>
+      <button data-snooze="${d.id}" title="Przesuń o 2 dni robocze">+2 dni</button>
+    </div></div>`;
+}
+
+function renderToday() {
+  const t = todayISO(), wk = addDays(t, 7);
+  const open = db.deals.filter(isOpen);
+  const due = open.filter(d => d.nextDate && d.nextDate <= t).sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+  const noStep = open.filter(d => !d.next || !d.nextDate);
+  const week = open.filter(d => d.nextDate && d.nextDate > t && d.nextDate <= wk).sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+  const n = due.length + noStep.length;
+  $("badgeToday").textContent = n; $("badgeToday").classList.toggle("zero", n === 0);
+
+  const pipe = open.reduce((s, d) => s + (+d.value || 0), 0);
+  const weighted = open.reduce((s, d) => s + (+d.value || 0) * prob(d) / 100, 0);
+  const won = db.deals.filter(d => d.stage === "won");
+  const wonMonth = won.filter(d => (d.wonDate || "").slice(0, 7) === t.slice(0, 7));
+  $("kpisTop").innerHTML = kpiHtml([
+    ["Otwarte szanse", open.length, `${due.length} do ruszenia dziś`],
+    ["Lejek (zł/mies.)", zl(pipe), `ważony: ${zl(weighted)}`],
+    ["Wygrane w tym miesiącu", wonMonth.length, `+${zl(wonMonth.reduce((s, d) => s + (+d.value || 0), 0))}/mies.`],
+    ["Zysk z wygranych", zl(won.reduce((s, d) => s + profit(d), 0)), "miesięcznie, ze wszystkich wygranych"],
+  ]);
+
+  const emptyMsg = db.deals.length ? "" : `<div class="empty">Lejek jest pusty. Dodaj pierwszą szansę albo <button id="btnDemo">wczytaj przykładowe dane</button>, żeby zobaczyć, jak to działa.</div>`;
+  $("todoList").innerHTML = due.map(d => dealLine(d)).join("") || emptyMsg || `<div class="empty">Nic zaległego. Dobra robota.</div>`;
+  $("noStepList").innerHTML = noStep.map(d => dealLine(d)).join("") || `<div class="empty">Każda otwarta szansa ma następny krok.</div>`;
+  $("weekList").innerHTML = week.map(d => dealLine(d)).join("") || `<div class="empty">Brak zaplanowanych kroków na najbliższy tydzień.</div>`;
+  const demo = $("btnDemo"); if (demo) demo.onclick = loadDemo;
+}
+
+function renderBoard() {
+  const t = todayISO();
+  $("board").innerHTML = STAGES.map(s => {
+    const ds = db.deals.filter(d => d.stage === s.id);
+    const sum = ds.reduce((a, d) => a + (+d.value || 0), 0);
+    const w = ds.reduce((a, d) => a + (+d.value || 0) * prob(d) / 100, 0);
+    return `<div class="col" data-stage="${s.id}">
+      <header><b>${s.name}</b> <span class="muted">(${ds.length})</span><span class="num">${zl(sum)}${OPEN.includes(s.id) ? ` (${zl(w)})` : ""}</span></header>
+      ${ds.map(d => {
+        const late = d.nextDate && d.nextDate < t;
+        const nx = s.id === "won" ? `<div class="n muted">od ${fmtDate(d.wonDate)}</div>` : s.id === "lost" ? `<div class="n muted">${esc(d.lostReason || "")}</div>`
+          : !d.next || !d.nextDate ? `<div class="n none">brak następnego kroku</div>` : `<div class="n ${late ? "late" : ""}">${fmtDate(d.nextDate)}: ${esc(d.next)}</div>`;
+        return `<div class="deal" draggable="true" data-id="${d.id}"><div class="t">${esc(d.company)}</div>
+          <div class="m"><span>${esc(d.segment || "")}</span><span class="num">${zl(d.value)}</span></div>${nx}</div>`;
+      }).join("")}
+    </div>`;
+  }).join("");
+}
+
+let sortKey = "nextDate", sortDir = 1;
+function renderList() {
+  const fill = (sel, items, first) => { const v = sel.value; sel.innerHTML = `<option value="">${first}</option>` + items.map(i => `<option value="${esc(i[0])}">${esc(i[1])}</option>`).join(""); sel.value = v; };
+  fill($("fStage"), STAGES.map(s => [s.id, s.name]), "Wszystkie etapy");
+  fill($("fOwner"), [...new Set(db.deals.map(d => d.owner).filter(Boolean))].map(o => [o, o]), "Wszyscy opiekunowie");
+  fill($("fSeg"), SEGMENTS.map(s => [s, s]), "Wszystkie segmenty");
+  const q = $("fSearch").value.trim().toLowerCase();
+  let rows = db.deals.filter(d =>
+    (!$("fStage").value || d.stage === $("fStage").value) &&
+    (!$("fOwner").value || d.owner === $("fOwner").value) &&
+    (!$("fSeg").value || d.segment === $("fSeg").value) &&
+    (!q || [d.company, d.person, d.notes, d.next, d.email].join(" ").toLowerCase().includes(q)));
+  const val = (d, k) => k === "value" || k === "profit" ? (k === "profit" ? profit(d) : +d.value || 0) : k === "stage" ? STAGES.findIndex(s => s.id === d.stage) : (d[k] || "￿");
+  rows.sort((a, b) => { const x = val(a, sortKey), y = val(b, sortKey); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+  const cols = [["company", "Firma"], ["segment", "Segment"], ["stage", "Etap"], ["owner", "Opiekun"], ["value", "Wartość/mies.", "r"], ["profit", "Zysk/mies.", "r"], ["nextDate", "Następny krok"]];
+  const t = todayISO();
+  $("tbl").innerHTML = `<thead><tr>${cols.map(c => `<th data-sort="${c[0]}" class="${c[2] || ""}">${c[1]}${sortKey === c[0] ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead><tbody>` +
+    (rows.map(d => `<tr class="click" data-open="${d.id}">
+      <td><b>${esc(d.company)}</b><div class="muted" style="font-size:12px">${esc([d.person, d.phone].filter(Boolean).join(" · "))}</div></td>
+      <td>${esc(d.segment || "")}</td>
+      <td><span class="pill ${d.stage === "won" ? "won" : d.stage === "lost" ? "lost" : ""}">${stageById[d.stage].name}</span></td>
+      <td>${esc(d.owner || "")}</td>
+      <td class="r num">${zl(d.value)}</td>
+      <td class="r num">${zl(profit(d))}</td>
+      <td>${isOpen(d) ? (d.nextDate ? `<span class="num" style="${d.nextDate < t ? "color:var(--bad);font-weight:600" : ""}">${fmtDate(d.nextDate)}</span> ${esc(d.next || "")}` : `<span style="color:var(--bad)">brak</span>`) : ""}</td>
+    </tr>`).join("") || `<tr><td colspan="7" class="empty">Brak wyników.</td></tr>`) + "</tbody>";
+}
+
+function renderStats() {
+  const g = db.goal;
+  const won = db.deals.filter(d => d.stage === "won");
+  const lost = db.deals.filter(d => d.stage === "lost");
+  const open = db.deals.filter(isOpen);
+  // skuteczność liczona z historii: wygrane / (wygrane + przegrane, które doszły do oferty)
+  const offered = d => d.reachedOffer || ["offer", "nego", "won"].includes(d.stage);
+  const lostAfterOffer = lost.filter(offered).length;
+  const histWin = won.length + lostAfterOffer >= 5 ? won.length / (won.length + lostAfterOffer) * 100 : null;
+  const histAvg = won.length >= 3 ? won.reduce((s, d) => s + (+d.value || 0), 0) / won.length : null;
+  const histMargin = won.length >= 3 ? won.reduce((s, d) => s + (+d.margin || 0), 0) / won.length : null;
+
+  const avg = +g.avg || histAvg || 8000;
+  const margin = +g.margin || histMargin || 25;
+  const win = +g.win || histWin || 25;
+  const meet = +g.meet || 70, lead = +g.lead || 35, months = +g.months || 12;
+  for (const [id, v, ph] of [["gGoal", g.goal], ["gBase", g.base], ["gAvg", g.avg, Math.round(avg)], ["gMargin", g.margin, Math.round(margin)], ["gWin", g.win, Math.round(win)], ["gMeet", g.meet], ["gLead", g.lead], ["gMonths", g.months]]) {
+    const el = $(id); if (document.activeElement !== el) el.value = v || ""; if (ph != null) el.placeholder = ph;
+  }
+  const src = [histAvg ? "średnia wartość" : null, histMargin ? "marża" : null, histWin ? "skuteczność" : null].filter(Boolean);
+  $("gHint").textContent = (src.length ? `Z Twoich danych: ${src.join(", ")}. ` : "") +
+    "Puste pola = " + (src.length < 3 ? "założenia startowe (8 000 zł, 25% marży, 25% skuteczności) — podmień na swoje, gdy zbierzesz min. 5 zamkniętych ofert." : "wartości liczone z historii.");
+
+  const current = (+g.base || 0) + won.reduce((s, d) => s + profit(d), 0);
+  const gap = Math.max(0, (+g.goal || 0) - current);
+  const perDeal = avg * margin / 100;
+  const needWon = perDeal > 0 ? Math.ceil(gap / perDeal) : 0;
+  const needOffers = Math.ceil(needWon / (win / 100));
+  const needVisits = Math.ceil(needOffers / (meet / 100));
+  const needLeads = Math.ceil(needVisits / (lead / 100));
+  const progress = g.goal ? Math.min(100, current / g.goal * 100) : 0;
+  $("gBar").style.width = progress + "%";
+  const pm = n => (n / months).toLocaleString("pl-PL", { maximumFractionDigits: 1 });
+  $("gMath").innerHTML = `
+    <span>Obecny zysk miesięczny (baza + wygrane)</span><span class="num">${zl(current)} (${pct(progress)})</span>
+    <span>Brakuje do celu</span><span class="num hl">${zl(gap)}</span>
+    <span>Zysk z jednego kontraktu (${zl(avg)} × ${pct(margin)})</span><span class="num">${zl(perDeal)}</span>
+    <span>Potrzebne nowe kontrakty</span><span class="num hl">${needWon}</span>
+    <span>→ ofert do wysłania (skuteczność ${pct(win)})</span><span class="num">${needOffers}</span>
+    <span>→ oględzin / spotkań (${pct(meet)} kończy się ofertą)</span><span class="num">${needVisits}</span>
+    <span>→ leadów (${pct(lead)} dochodzi do oględzin)</span><span class="num">${needLeads}</span>
+    <span style="grid-column:1/-1;border-top:1px solid var(--line);padding-top:6px" class="muted">Tempo na ${months} mies.: <b style="color:var(--fg)">${pm(needLeads)} leadów, ${pm(needVisits)} oględzin, ${pm(needOffers)} ofert i ${pm(needWon)} wygranych miesięcznie</b>.</span>
+    <span>Ważony lejek pokrywa zysku</span><span class="num">${zl(open.reduce((s, d) => s + profit(d) * prob(d) / 100, 0))}</span>`;
+
+  const wonVal = won.reduce((s, d) => s + (+d.value || 0), 0);
+  const closed = won.length + lost.length;
+  const cycle = won.filter(d => d.wonDate && d.created).map(d => (new Date(d.wonDate) - new Date(d.created)) / 864e5);
+  $("kpisStats").innerHTML = kpiHtml([
+    ["Wygrane kontrakty", won.length, `${zl(wonVal)}/mies. przychodu`],
+    ["Skuteczność (wszystkie zamknięte)", closed ? pct(won.length / closed * 100) : "—", `${won.length} wygranych / ${closed} zamkniętych`],
+    ["Średni kontrakt", won.length ? zl(wonVal / won.length) : "—", "wygrane, netto/mies."],
+    ["Średni cykl sprzedaży", cycle.length ? Math.round(cycle.reduce((a, b) => a + b, 0) / cycle.length) + " dni" : "—", "od dodania do wygranej"],
+  ]);
+
+  const max = Math.max(1, ...OPEN.map(s => db.deals.filter(d => d.stage === s).length));
+  $("funnel").innerHTML = OPEN.map(s => { const n = db.deals.filter(d => d.stage === s).length;
+    return `<div class="funnel-row"><span>${stageById[s].name}</span><div><div class="b" style="width:${n / max * 100}%"></div></div><span class="num" style="text-align:right">${n}</span></div>`; }).join("");
+
+  const group = (arr, key) => Object.entries(arr.reduce((m, d) => (m[d[key] || "Nie podano"] = (m[d[key] || "Nie podano"] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1]);
+  const rowsHtml = (arr, total) => arr.length ? arr.map(([k, n]) => `<div class="funnel-row"><span>${esc(k)}</span><div><div class="b" style="width:${n / total * 100}%;background:var(--muted)"></div></div><span class="num" style="text-align:right">${n}</span></div>`).join("") : `<div class="empty">Brak danych.</div>`;
+  $("lostReasons").innerHTML = rowsHtml(group(lost, "lostReason"), Math.max(1, lost.length));
+  $("sources").innerHTML = rowsHtml(group(won, "source"), Math.max(1, won.length));
+
+  // aktywność tygodniowa
+  const weeks = [];
+  const monday = (() => { const d = new Date(todayISO() + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); })();
+  for (let i = 3; i >= 0; i--) weeks.push(addDays(monday, -7 * i));
+  const acts = db.deals.flatMap(d => (d.log || []).map(l => ({ ...l, deal: d })));
+  const cnt = (w, f) => acts.filter(a => a.date >= w && a.date < addDays(w, 7) && f(a)).length;
+  const newDeals = w => db.deals.filter(d => d.created >= w && d.created < addDays(w, 7)).length;
+  const wonIn = w => won.filter(d => d.wonDate >= w && d.wonDate < addDays(w, 7)).length;
+  const rowDefs = [["Nowe szanse", newDeals], ["Telefony", w => cnt(w, a => a.type === "Telefon")], ["E-maile", w => cnt(w, a => a.type === "E-mail")],
+    ["Spotkania i oględziny", w => cnt(w, a => a.type === "Spotkanie" || a.type === "Oględziny")], ["Wysłane oferty", w => cnt(w, a => a.type === "Oferta")], ["Wygrane", wonIn]];
+  $("actTbl").innerHTML = `<thead><tr><th>Tydzień od</th>${weeks.map(w => `<th class="r">${fmtDate(w).slice(0, 5)}</th>`).join("")}</tr></thead><tbody>` +
+    rowDefs.map(([n, f]) => `<tr><td>${n}</td>${weeks.map(w => `<td class="r num">${f(w)}</td>`).join("")}</tr>`).join("") + "</tbody>";
+}
+
+/* ---------- interakcje ---------- */
+document.addEventListener("click", e => {
+  const o = e.target.closest("[data-open]"); if (o) return openDeal(o.dataset.open);
+  const dn = e.target.closest("[data-done]"); if (dn) return quickDone(dn.dataset.done);
+  const sn = e.target.closest("[data-snooze]"); if (sn) { const d = byId(sn.dataset.snooze); let x = addDays(todayISO(), 2); const wd = new Date(x + "T12:00:00").getDay(); if (wd === 6) x = addDays(x, 2); if (wd === 0) x = addDays(x, 1); d.nextDate = x; return save(); }
+  const th = e.target.closest("th[data-sort]"); if (th) { if (sortKey === th.dataset.sort) sortDir *= -1; else { sortKey = th.dataset.sort; sortDir = 1; } renderList(); }
+});
+document.addEventListener("dblclick", e => { const c = e.target.closest(".deal"); if (c) openDeal(c.dataset.id); });
+$("board").addEventListener("click", e => { const c = e.target.closest(".deal"); if (c) openDeal(c.dataset.id); });
+["fSearch", "fStage", "fOwner", "fSeg"].forEach(id => $(id).addEventListener("input", renderList));
+["gGoal", "gBase", "gAvg", "gMargin", "gWin", "gMeet", "gLead", "gMonths"].forEach(id => $(id).addEventListener("input", e => {
+  const k = id.slice(1).toLowerCase(); db.goal[k] = e.target.value === "" ? 0 : +e.target.value; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (er) {} renderStats();
+}));
+
+// przeciąganie
+let dragId = null;
+$("board").addEventListener("dragstart", e => { const c = e.target.closest(".deal"); if (c) { dragId = c.dataset.id; e.dataTransfer.effectAllowed = "move"; } });
+$("board").addEventListener("dragover", e => { const col = e.target.closest(".col"); if (col && dragId) { e.preventDefault(); document.querySelectorAll(".col").forEach(c => c.classList.toggle("drop", c === col)); } });
+$("board").addEventListener("dragleave", e => { if (!e.relatedTarget || !$("board").contains(e.relatedTarget)) document.querySelectorAll(".col").forEach(c => c.classList.remove("drop")); });
+$("board").addEventListener("drop", e => {
+  e.preventDefault(); document.querySelectorAll(".col").forEach(c => c.classList.remove("drop"));
+  const col = e.target.closest(".col"); const d = byId(dragId); dragId = null;
+  if (!col || !d || d.stage === col.dataset.stage) return;
+  if (col.dataset.stage === "lost" || (OPEN.includes(col.dataset.stage) && (!d.next || !d.nextDate))) { openDeal(d.id, col.dataset.stage); return; }
+  setStage(d, col.dataset.stage); save();
+});
+
+const byId = id => db.deals.find(d => d.id === id);
+function setStage(d, stage) {
+  if (d.stage === stage) return;
+  d.log = d.log || [];
+  d.log.unshift({ date: todayISO(), type: "Etap", text: `${stageById[d.stage].name} → ${stageById[stage].name}` });
+  if (["offer", "nego", "won"].includes(stage)) d.reachedOffer = true;
+  if (stage === "won") { d.wonDate = todayISO(); d.next = d.next || ""; }
+  if (stage !== "won") d.wonDate = d.stage === "won" ? "" : d.wonDate;
+  d.stage = stage; d.prob = null;
+}
+
+function quickDone(id) {
+  const d = byId(id);
+  const what = prompt(`${d.company}\nCo zostało zrobione? (zapisze się w historii)`, d.next || "");
+  if (what === null) return;
+  d.log = d.log || []; d.log.unshift({ date: todayISO(), type: guessType(what), text: what });
+  d.next = ""; d.nextDate = "";
+  save(); openDeal(id);
+  setTimeout(() => $("dNext").focus(), 50);
+}
+const guessType = s => /ofert/i.test(s) ? "Oferta" : /oględzin|wizj/i.test(s) ? "Oględziny" : /spotk/i.test(s) ? "Spotkanie" : /mail/i.test(s) ? "E-mail" : /dzwon|telefon|tel\./i.test(s) ? "Telefon" : "Inne";
+
+/* ---------- dialog ---------- */
+const opt = (sel, items) => sel.innerHTML = items.map(i => Array.isArray(i) ? `<option value="${i[0]}">${esc(i[1])}</option>` : `<option>${esc(i)}</option>`).join("");
+opt($("dSeg"), SEGMENTS); opt($("dSource"), SOURCES); opt($("dStage"), STAGES.map(s => [s.id, s.name])); opt($("dLost"), LOST); opt($("dLogType"), LOGTYPES);
+let editing = null, tmpLog = [];
+function openDeal(id, forceStage) {
+  const d = id ? byId(id) : null; editing = id || null;
+  $("dlgTitle").textContent = d ? d.company : "Nowa szansa";
+  const v = (k, def = "") => d && d[k] != null ? d[k] : def;
+  $("dCompany").value = v("company"); $("dSeg").value = v("segment", SEGMENTS[0]); $("dPerson").value = v("person"); $("dPhone").value = v("phone");
+  $("dEmail").value = v("email"); $("dSource").value = v("source", SOURCES[0]); $("dOwner").value = v("owner"); $("dStage").value = forceStage || v("stage", "lead");
+  $("dValue").value = v("value"); $("dMargin").value = v("margin", 25); $("dArea").value = v("area"); $("dProb").value = d && d.prob != null ? d.prob : "";
+  $("dNext").value = v("next", d ? "" : "Pierwszy telefon: potrzeby, decydent, termin"); $("dNextDate").value = v("nextDate", d ? "" : todayISO());
+  $("dNotes").value = v("notes"); $("dLost").value = v("lostReason", LOST[0]);
+  tmpLog = (d && d.log ? d.log : []).slice();
+  $("dDelete").hidden = !d;
+  stageUi(); drawLog(); $("dlg").showModal();
+}
+function stageUi() {
+  const s = $("dStage").value;
+  $("lostWrap").hidden = s !== "lost";
+  $("dProb").placeholder = stageById[s].prob;
+  const open = OPEN.includes(s);
+  $("dNext").required = open; $("dNextDate").required = open;
+}
+$("dStage").addEventListener("change", stageUi);
+function drawLog() {
+  $("dLog").innerHTML = tmpLog.map(l => `<div><span class="d">${fmtDate(l.date)} · ${esc(l.type)}</span><br>${esc(l.text)}</div>`).join("") || `<span class="muted">Brak wpisów.</span>`;
+}
+$("dLogAdd").addEventListener("click", () => {
+  const t = $("dLogText").value.trim(); if (!t) return;
+  tmpLog.unshift({ date: todayISO(), type: $("dLogType").value, text: t }); $("dLogText").value = ""; drawLog();
+});
+$("dLogText").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("dLogAdd").click(); } });
+$("dCancel").addEventListener("click", () => $("dlg").close());
+$("dDelete").addEventListener("click", () => { if (editing && confirm("Usunąć tę szansę razem z historią?")) { db.deals = db.deals.filter(d => d.id !== editing); $("dlg").close(); save(); } });
+$("dlgForm").addEventListener("submit", e => {
+  const d = editing ? byId(editing) : { id: uid(), created: todayISO(), log: [], stage: "lead" };
+  const newStage = $("dStage").value;
+  Object.assign(d, {
+    company: $("dCompany").value.trim(), segment: $("dSeg").value, person: $("dPerson").value.trim(), phone: $("dPhone").value.trim(),
+    email: $("dEmail").value.trim(), source: $("dSource").value, owner: $("dOwner").value.trim(),
+    value: +$("dValue").value || 0, margin: $("dMargin").value === "" ? 25 : +$("dMargin").value, area: +$("dArea").value || 0,
+    next: $("dNext").value.trim(), nextDate: $("dNextDate").value, notes: $("dNotes").value, log: tmpLog,
+    lostReason: newStage === "lost" ? $("dLost").value : d.lostReason,
+  });
+  const manualProb = $("dProb").value === "" ? null : +$("dProb").value;
+  if (editing) setStage(d, newStage); else { d.stage = newStage; if (["offer", "nego", "won"].includes(newStage)) d.reachedOffer = true; if (newStage === "won") d.wonDate = todayISO(); }
+  d.prob = manualProb;
+  if (!editing) db.deals.push(d);
+  save();
+});
+
+/* ---------- eksport / import ---------- */
+function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+$("btnNew").addEventListener("click", () => openDeal(null));
+$("btnExport").addEventListener("click", () => download(`cleanex-lejek-${todayISO()}.json`, JSON.stringify(db, null, 2), "application/json"));
+$("btnImport").addEventListener("click", () => $("fileImport").click());
+$("fileImport").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const data = JSON.parse(await f.text()); if (!Array.isArray(data.deals)) throw 0;
+    if (confirm(`Zastąpić obecne dane (${db.deals.length} szans) danymi z pliku (${data.deals.length} szans)?`)) { db = { goal: db.goal, ...data }; save(); }
+  } catch (er) { alert("To nie jest plik kopii z tego narzędzia."); }
+  e.target.value = "";
+});
+$("btnCsv").addEventListener("click", () => {
+  const cols = ["company", "segment", "person", "phone", "email", "source", "owner", "stage", "value", "margin", "area", "next", "nextDate", "created", "wonDate", "lostReason", "notes"];
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = db.deals.map(d => cols.map(c => q(c === "stage" ? stageById[d.stage].name : d[c])).join(";"));
+  download(`cleanex-lejek-${todayISO()}.csv`, "﻿" + [cols.join(";"), ...rows].join("\n"), "text/csv");
+});
+
+function loadDemo() {
+  const t = todayISO();
+  const mk = (company, segment, stage, value, margin, next, nd, extra = {}) => ({ id: uid(), created: addDays(t, -20), company, segment, stage, value, margin, next, nextDate: nd === null ? "" : addDays(t, nd), source: "Polecenie", owner: "Grzegorz", log: [], person: "", phone: "", email: "", notes: "", ...extra });
+  db.deals = [
+    mk("[PRZYKŁAD] Biuro Mokotów, 900 m²", "Biuro", "offer", 9500, 28, "Telefon: czy oferta przeszła przez zarząd", -1, { person: "Anna (office manager)", reachedOffer: true }),
+    mk("[PRZYKŁAD] Klinika stomatologiczna Wilanów", "Klinika / gabinet", "visit", 6200, 32, "Oględziny + zdjęcia gabinetów", 0, { source: "Strona www" }),
+    mk("[PRZYKŁAD] Butik Mokotowska", "Butik / showroom", "contact", 3800, 35, "", null, { source: "LinkedIn" }),
+    mk("[PRZYKŁAD] Rezydencja Konstancin", "Rezydencja / apartament", "nego", 7000, 38, "Ustalić NDA i start od 1-go", 3, { reachedOffer: true }),
+    mk("[PRZYKŁAD] Zarządca: 3 biurowce Służewiec", "Wspólnota / zarządca", "lead", 24000, 22, "Mail do dyrektora ds. nieruchomości", 1, { source: "Zarządca nieruchomości" }),
+    mk("[PRZYKŁAD] Showroom Powiśle", "Butik / showroom", "won", 4500, 30, "", null, { wonDate: addDays(t, -5), reachedOffer: true }),
+    mk("[PRZYKŁAD] Biuro Wola", "Biuro", "lost", 8000, 25, "", null, { lostReason: "Wybrali tańszego", reachedOffer: true }),
+  ];
+  save();
+}
+
+render();
+})();
+</script>
+</body>
+</html>
